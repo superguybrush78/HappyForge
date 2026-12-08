@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HappyForge — Convertisseur &amp; Forge JSON HappyScenar (100 % Sans IA)</title>
+  <meta name="description" content="Convertissez un scénario, un texte, une fiche Wikipédia ou une histoire générée de zéro en fichier JSON 100 % compatible HappyScenar, sans aucune IA ni clé API.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">HF</div>
+        <div class="brand-text">
+          <h1>HappyForge</h1>
+          <span class="brand-sub">Story-to-JSON HappyScenar · 100 % déterministe &amp; sans IA</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <input type="file" id="inputExistingJson" accept=".json" class="hidden">
+        <button type="button" class="btn btn-ghost btn-sm" id="btnImportExistingJson">Ouvrir un .json</button>
+        <button type="button" class="btn btn-sm" id="btnThemeToggle">Mode Studio Sombre</button>
+        <button type="button" class="btn btn-sm" id="btnCopyTop">Copier JSON</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnExportTop">Exporter .json HappyScenar</button>
+      </div>
+    </header>
+
+    <!-- MODE NAVIGATION -->
+    <nav class="mode-nav-wrap" aria-label="Modes de création">
+      <div class="mode-nav">
+        <button type="button" class="mode-tab active" data-mode="parser" id="tabParser">
+          1. Parseur Texte &amp; Scénario
+          <span class="tab-badge">.pdf / .doc / .epub / .fdx</span>
+        </button>
+        <button type="button" class="mode-tab" data-mode="wiki" id="tabWiki">
+          2. Œuvre &amp; Wikipédia
+          <span class="tab-badge">Façon Dune 2</span>
+        </button>
+        <button type="button" class="mode-tab" data-mode="forge" id="tabForge">
+          3. Forge Procédurale &amp; Express
+          <span class="tab-badge">De zéro · Sans IA</span>
+        </button>
+        <button type="button" class="mode-tab" data-mode="review" id="tabReview">
+          4. Atelier &amp; JSON brut
+          <span class="tab-badge" id="reviewTabBadge">0 sc.</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- MAIN 2-PANE STUDIO -->
+    <main class="studio-grid">
+      <div class="workspace-panel">
+
+        <!-- ==================== MODE 1 : PARSEUR TEXTE & SCÉNARIO ==================== -->
+        <section id="section-parser" class="mode-section">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Convertir un texte ou un scénario en JSON HappyScenar</h2>
+                <p class="card-desc">
+                  Analyse déterministe locale : détecte le genre, extrait personnages (avec avatars SP-Studio), lieux (presets 3D), objets, faits canoniques, dialogues et répartit les scènes sur les 12 étapes.
+                </p>
+              </div>
+            </div>
+
+            <div class="dropzone" id="fileDropzone" role="button" tabindex="0">
+              <input type="file" id="fileInput" accept=".pdf,.doc,.docx,.epub,.txt,.md,.markdown,.fountain,.fdx,.json" class="hidden">
+              <div class="dropzone-title">Déposez un fichier ici ou cliquez pour parcourir</div>
+              <div class="dropzone-hint">Formats supportés : PDF (.pdf), Word (.doc, .docx), Ebook (.epub), Scénario (.fountain, .fdx), Texte (.txt, .md) ou JSON HappyScenar</div>
+            </div>
+
+            <div class="sample-bar">
+              <span class="sample-bar-label">Tester en 1 clic :</span>
+              <button type="button" class="btn btn-sm" id="btnSampleFountain">Scénario Polar (.fountain)</button>
+              <button type="button" class="btn btn-sm" id="btnSampleWikiText">Fiche Film SF (façon Dune 2)</button>
+              <button type="button" class="btn btn-sm" id="btnSampleDslText">Syntaxe Express Fantasy</button>
+            </div>
+
+            <div class="form-grid-2 field-group">
+              <div>
+                <label class="field-label" for="parserTitleInput">Titre (optionnel — auto-détecté sinon)</label>
+                <input type="text" id="parserTitleInput" placeholder="Ex. LA DERNIÈRE MARÉE">
+              </div>
+              <div>
+                <label class="field-label" for="parserGenreSelect">Genre</label>
+                <select id="parserGenreSelect"></select>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="parserTextarea">Texte source (scénario, synopsis, chapitres, fiche)</label>
+              <textarea id="parserTextarea" class="prose-area" placeholder="Collez ici un scénario (INT./EXT.), un résumé détaillé, un chapitre de roman ou une fiche structurée…"></textarea>
+            </div>
+
+            <div id="parserStatus" class="status-banner info hidden"></div>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary" id="btnParseRun">Analyser &amp; Forger le JSON</button>
+              <button type="button" class="btn" id="btnParseClear">Effacer</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== MODE 2 : IMPORT WIKIPÉDIA / FICHE ŒUVRE ==================== -->
+        <section id="section-wiki" class="mode-section hidden">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Importer un film, roman ou série depuis Wikipédia (sans IA)</h2>
+                <p class="card-desc">
+                  Interroge l'API publique Wikipédia (aucune clé requise), extrait le synopsis et la distribution (noms de personnages, pas les acteurs), puis assemble le JSON HappyScenar complet.
+                </p>
+              </div>
+            </div>
+
+            <div class="search-row">
+              <select id="wikiLangSelect" aria-label="Langue Wikipédia">
+                <option value="fr">FR</option>
+                <option value="en">EN</option>
+              </select>
+              <input type="search" id="wikiQueryInput" placeholder="Ex. Dune, deuxième partie · Blade Runner 2049 · Le Seigneur des Anneaux…">
+              <button type="button" class="btn btn-primary" id="btnWikiSearch">Rechercher</button>
+            </div>
+
+            <div class="sample-bar">
+              <span class="sample-bar-label">Suggestions :</span>
+              <button type="button" class="btn btn-sm wiki-quick-chip" data-query="Dune, deuxième partie" data-lang="fr">Dune, deuxième partie</button>
+              <button type="button" class="btn btn-sm wiki-quick-chip" data-query="Blade Runner 2049" data-lang="fr">Blade Runner 2049</button>
+              <button type="button" class="btn btn-sm wiki-quick-chip" data-query="Inception" data-lang="fr">Inception</button>
+              <button type="button" class="btn btn-sm wiki-quick-chip" data-query="Princesse Mononoké" data-lang="fr">Princesse Mononoké</button>
+            </div>
+
+            <div class="field-group" style="max-width:300px;">
+              <label class="field-label" for="wikiGenreSelect">Genre cible</label>
+              <select id="wikiGenreSelect"></select>
+            </div>
+
+            <div id="wikiStatus" class="status-banner info hidden"></div>
+            <div id="wikiResults" class="wiki-results"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3 class="card-title">Mode hors-ligne : coller une fiche Résumé + Distribution</h3>
+                <p class="card-desc">
+                  Fonctionne 100 % sans connexion internet : collez un résumé puis une section <code>DISTRIBUTION :</code> avec vos personnages.
+                </p>
+              </div>
+            </div>
+            <div class="field-group">
+              <textarea id="wikiPasteArea" class="prose-area" rows="10"></textarea>
+            </div>
+            <button type="button" class="btn btn-teal" id="btnWikiPasteConvert">Convertir cette fiche en JSON</button>
+          </div>
+        </section>
+
+        <!-- ==================== MODE 3 : FORGE PROCÉDURALE & SYNTAXE EXPRESS ==================== -->
+        <section id="section-forge" class="mode-section hidden">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Forge Procédurale V2 — Architecte Dramatique (Sans IA)</h2>
+                <p class="card-desc">
+                  Croise 8 genres × 8 moteurs d'intrigue × 8 twists × 6 liens Héros/Ombre × 4 tonalités × 4 types de fins × 13 à 24 scènes dialoguées (intrigues A + B).
+                </p>
+              </div>
+              <span class="tag tag-accent" id="forgeComboBadge" style="white-space:nowrap;">28M+ combinaisons</span>
+            </div>
+
+            <div class="form-grid-4 field-group">
+              <div>
+                <label class="field-label" for="forgeGenreSelect">Genre narratif</label>
+                <select id="forgeGenreSelect"></select>
+              </div>
+              <div>
+                <label class="field-label" for="forgePlotSelect">Intrigue (Plot)</label>
+                <select id="forgePlotSelect"></select>
+              </div>
+              <div>
+                <label class="field-label" for="forgeTwistSelect">Twist Acte II</label>
+                <select id="forgeTwistSelect"></select>
+              </div>
+              <div>
+                <label class="field-label" for="forgeToneSelect">Tonalité</label>
+                <select id="forgeToneSelect"></select>
+              </div>
+            </div>
+
+            <div class="form-grid-4 field-group">
+              <div>
+                <label class="field-label" for="forgeEndingSelect">Type de fin</label>
+                <select id="forgeEndingSelect"></select>
+              </div>
+              <div>
+                <label class="field-label" for="forgeDensitySelect">Ampleur / Scènes</label>
+                <select id="forgeDensitySelect">
+                  <option value="13">Compact (13 scènes)</option>
+                  <option value="18" selected>Long-métrage (18 scènes + Intrigue B)</option>
+                  <option value="24">Épopée (24 scènes · A + B complet)</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="forgeCharCount">Casting</label>
+                <select id="forgeCharCount">
+                  <option value="4">4 persos (Essentiel)</option>
+                  <option value="5">5 persos</option>
+                  <option value="6" selected>6 persos (Équilibré)</option>
+                  <option value="7">7 persos</option>
+                  <option value="8">8 persos (Complet)</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="forgeSeedInput">Graine (Seed)</label>
+                <input type="number" id="forgeSeedInput" value="2049" min="1" max="999999">
+              </div>
+            </div>
+
+            <div class="forge-controls">
+              <button type="button" class="btn btn-primary" id="btnForgeRoll">Tirer aux dés (nouvelle graine)</button>
+              <button type="button" class="btn btn-teal" id="btnForgeApply">Appliquer cette forge au JSON</button>
+              <button type="button" class="btn btn-sm" id="btnForgeUnlockAll">Tout déverrouiller</button>
+            </div>
+
+            <div class="slot-grid" id="forgeSlotGrid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3 class="card-title">Syntaxe Express (DSL Markdown léger → JSON complet)</h3>
+                <p class="card-desc">
+                  Écrivez une fiche ultra-courte avec les préfixes <code>TITRE:</code>, <code>GENRE:</code>, <code>PERSO:</code>, <code>LIEU:</code>, <code>OBJET:</code>, <code>FAIT:</code> et <code>ETAPE 1:</code>…<code>12:</code>.
+                </p>
+              </div>
+            </div>
+            <div class="field-group">
+              <textarea id="dslTextarea" class="code-area" rows="12"></textarea>
+            </div>
+            <button type="button" class="btn btn-primary" id="btnDslCompile">Compiler la Syntaxe Express en JSON</button>
+          </div>
+        </section>
+
+        <!-- ==================== MODE 4 : ATELIER DE RETOUCHE & JSON BRUT ==================== -->
+        <section id="section-review" class="mode-section hidden">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Atelier de retouche avant export</h2>
+                <p class="card-desc">
+                  Affinez n'importe quel champ de votre histoire : les presets SP-Studio, 3D et prompts cinéma se synchronisent automatiquement.
+                </p>
+              </div>
+            </div>
+
+            <div class="subtab-bar" role="tablist">
+              <button type="button" class="subtab-btn active" data-subtab="meta">Projet &amp; 12 Étapes</button>
+              <button type="button" class="subtab-btn" data-subtab="chars">Personnages</button>
+              <button type="button" class="subtab-btn" data-subtab="world">Lieux, Objets &amp; Faits</button>
+              <button type="button" class="subtab-btn" data-subtab="scenes">Scènes &amp; Dialogues</button>
+              <button type="button" class="subtab-btn" data-subtab="json">JSON brut</button>
+            </div>
+
+            <div id="reviewContent"></div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- ==================== BARRE LATÉRALE INSPECTEUR & EXPORT ==================== -->
+      <aside class="inspector-rail" aria-label="État et export du JSON HappyScenar">
+        <div class="card">
+          <div class="health-header">
+            <div>
+              <span class="field-label" style="margin:0;">Compatibilité HappyScenar</span>
+            </div>
+            <span class="health-score" id="healthScore">0 %</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="healthFill" style="width:0%"></div>
+          </div>
+
+          <div class="stat-strip">
+            <div class="stat-cell">
+              <div class="stat-num" id="statSteps">0/12</div>
+              <div class="stat-lbl">Étapes</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-num" id="statChars">0</div>
+              <div class="stat-lbl">Persos</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-num" id="statLocs">0</div>
+              <div class="stat-lbl">Lieux 3D</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-num" id="statItems">0</div>
+              <div class="stat-lbl">Objets</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-num" id="statFacts">0</div>
+              <div class="stat-lbl">Faits</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-num" id="statScenes">0</div>
+              <div class="stat-lbl">Scènes</div>
+            </div>
+          </div>
+
+          <ul class="check-list" id="healthChecks"></ul>
+        </div>
+
+        <div class="card">
+          <span class="field-label">Projet prêt à exporter</span>
+          <h3 class="story-preview-title" id="previewTitle">—</h3>
+          <div class="story-preview-meta" id="previewMeta"></div>
+          <p class="story-preview-logline" id="previewLogline"></p>
+          <span class="field-label" style="margin-bottom:4px;">Palette Moodboard</span>
+          <div class="palette-strip" id="previewPalette"></div>
+
+          <hr class="divider">
+          <div style="display:grid;gap:8px;">
+            <button type="button" class="btn btn-primary" id="btnExportRail">Télécharger .json HappyScenar</button>
+            <button type="button" class="btn" id="btnCopyRail">Copier le JSON dans le presse-papiers</button>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/data-banks.js"></script>
+  <script src="js/parser-engine.js"></script>
+  <script src="js/pdf-importer.js"></script>
+  <script src="js/doc-epub-importer.js"></script>
+  <script src="js/wiki-importer.js"></script>
+  <script src="js/forge-matrices.js"></script>
+  <script src="js/procedural-forge.js"></script>
+  <script src="js/app-ui.js"></script>
+</body>
+</html>

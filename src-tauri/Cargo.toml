@@ -1,0 +1,21 @@
+[package]
+name = "happyforge-desktop"
+version = "1.0.0"
+description = "HappyForge — Convertisseur & Forge Procédurale Story-to-JSON HappyScenar (100 % Sans IA, Desktop Tauri v2)"
+authors = ["HappyForge"]
+edition = "2021"
+
+[lib]
+name = "happyforge_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-shell = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
