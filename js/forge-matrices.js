@@ -382,6 +382,185 @@ window.HF_MATRICES = (function () {
     }
   };
 
+  // =========================================================================
+  // 8. COMPOSITEUR DE DIALOGUES CINÉMATOGRAPHIQUES (4 / 8 / 12 RÉPLIQUES)
+  // =========================================================================
+  const DIALOGUE_PACKS = {
+    stageDirs: {
+      epique: ['(le regard fixé sur l’horizon)', '(d’une voix grave qui emplit la pièce)', '(se redressant lentement)', '(sans ciller)', '(la main posée sur son arme)'],
+      sombre: ['(voix basse, presque un souffle)', '(jetant un œil vers l’issue)', '(un rictus froid aux lèvres)', '(sans relever la tête)', '(la mâchoire serrée)'],
+      intimiste: ['(un silence lourd)', '(détournant les yeux un instant)', '(la voix légèrement fêlée)', '(posant une main prudente sur la table)', '(après une longue inspiration)'],
+      ironique: ['(un sourire en coin)', '(haussant un sourcil)', '(en secouant la tête, amusé)', '(le ton sec et mordant)', '(désignant le décor d’un geste large)']
+    },
+    toneOpeners: {
+      epique: [
+        "{spk}\n{dir}\nTu sens cet air lourd sur {loc} ? Quand l’histoire bascule, elle prévient rarement deux fois.",
+        "{spk}\n{dir}\nTout ce qui se décide ici à {loc} va résonner bien au-delà de nos propres vies."
+      ],
+      sombre: [
+        "{spk}\n{dir}\nRegarde bien autour de nous à {loc}. La moitié des gens ici sont déjà vendus à {shadow}.",
+        "{spk}\n{dir}\nFerme cette porte. À {loc}, même les ombres rapportent ce qu’on dit."
+      ],
+      intimiste: [
+        "{spk}\n{dir}\nÇa faisait combien de temps qu’on n’avait pas parlé sans mentir, tous les deux ?",
+        "{spk}\n{dir}\nJe connais ce silence, {other}. C’est celui que tu prends juste avant de tout garder pour toi."
+      ],
+      ironique: [
+        "{spk}\n{dir}\nDis-moi que tu as au moins un plan B avant qu’on fasse sauter notre couverture à {loc}.",
+        "{spk}\n{dir}\nJ’adore quand une journée calme à {loc} se transforme en catastrophe annoncée."
+      ]
+    },
+    toneClosers: {
+      epique: [
+        "{spk}\n{dir}\nQu’ils viennent. Cette fois, ils ne trouveront personne à genoux.",
+        "{spk}\nAlors scellons ce serment ici. À l’aube, plus rien ne sera comme avant."
+      ],
+      sombre: [
+        "{spk}\n{dir}\nRappelle-toi une seule règle : personne ne sort propre d’une guerre contre {shadow}.",
+        "{spk}\nFais vite. Dans dix minutes, cette pièce sera un piège."
+      ],
+      intimiste: [
+        "{spk}\n{dir}\nPromets-moi juste une chose… ne deviens pas un étranger en chemin.",
+        "{spk}\nJe ne te laisserai pas affronter ça seul. Pas cette fois."
+      ],
+      ironique: [
+        "{spk}\n{dir}\nParfait. Si on survit à ça, c’est toi qui paies la tournée.",
+        "{spk}\nEn route. Essayons au moins de rater notre coup avec panache."
+      ]
+    },
+    // Échanges complets (8 à 10 tours natifs) par étape du Voyage du Héros
+    stepTurns: {
+      0: [
+        ['ally', '(observant la nuit dehors)', "Si tout s’arrêtait ce soir, sans {shadow}, sans {item}… tu irais où, {hero} ?"],
+        ['hero', '(un faible sourire)', "Quelque part où je n’aurais plus besoin de surveiller chaque porte en entrant dans une pièce."],
+        ['ally', '', "Tu sais que tu as encore le droit d’espérer ça ? Même ici, à {loc}."],
+        ['hero', '(baissant les yeux)', "Parfois j’ai l’impression que le passé nous a déjà pris trop d’avance."],
+        ['ally', '(ferme mais doux)', "Tant qu’on est encore debout tous les deux, rien n’est écrit. Garde cette image en tête demain."],
+        ['hero', '(hochant lentement la tête)', "D’accord. Une nuit de calme avant la tempête… profitons-en tant qu’elle dure."]
+      ],
+      1: [
+        ['ally', '(posant un dossier ou un objet sur la table)', "Tu as vu ce qui se passe dehors à {loc} ? Les hommes de {shadow} ne prennent même plus la peine de se cacher."],
+        ['hero', '(tendu, sans lâcher son occupation)', "{tone_d1b}"],
+        ['ally', '(insistant)', "{tone_d1a}"],
+        ['hero', '(se retournant brusquement)', "Tu crois que je ne vois rien ? Je mesure exactement ce qu’on risque si je fais un seul pas de travers."],
+        ['ally', '', "Ce n’est pas de la prudence, {hero}. C’est le fantôme de ce qui s’est passé avec {shadow} qui te paralyse."],
+        ['hero', '(la mâchoire serrée)', "Ne prononce pas ce nom ici. On a un équilibre fragile à {loc}, et je tiens à ce qu’il tienne encore."],
+        ['ally', '(calme mais lucide)', "Un équilibre qui tient grâce à la peur, ça s’appelle une prison. Et la serrure vient de tourner."],
+        ['hero', '(un silence tendu)', "Alors reste près de moi. Si ça craque, on n’aura pas deux secondes pour réagir."]
+      ],
+      2: [
+        ['herald', '(essoufflé, jetant un regard derrière lui)', "{hero} ! Il faut que tu voies ça tout de suite. Tout ce qu’on redoutait vient de commencer."],
+        ['hero', '(fronçant les sourcils)', "Calme-toi, {herald}. Reprends ton souffle et dis-moi exactement ce qui s’est passé."],
+        ['herald', '(sortant la preuve)', "{shadow} a déclenché son mouvement autour de {item}. J’ai intercepté ça avant que tout soit verrouillé."],
+        ['ally', '(s’approchant vivement)', "Attends… si {shadow} met la main sur {item}, {locStart} n’a aucune chance de tenir."],
+        ['herald', '(grave)', "Pire que ça. Votre nom figure déjà sur la liste prioritaire. Ce n’est plus une menace lointaine."],
+        ['hero', '(examinant la preuve, incrédule)', "Comment il a pu remonter jusqu’à {item} aussi vite ? Quelqu’un de l’intérieur lui a ouvert la porte."],
+        ['ally', '', "Peu importe qui l’a aidé ce soir. La vraie question, c’est : est-ce qu’on reste attendre qu’ils défoncent la porte ?"],
+        ['hero', '(la voix sourde)', "Non. S’ils veulent jouer cette carte, on va devoir comprendre jusqu’où va leur plan."]
+      ],
+      3: [
+        ['hero', '(repoussant la carte sur la table)', "N’insiste pas, {ally}. Je ne vais pas jeter tout le monde dans la gueule de {shadow}."],
+        ['ally', '(stupéfait)', "Tu plaisantes ? Après ce que {herald} vient de nous montrer, tu veux encore reculer ?"],
+        ['hero', '(éclatant)', "Tu ne sais pas de quoi {shadow} est capable ! Moi je le sais. Chaque fois que j’ai cru pouvoir le battre, quelqu’un que j’aimais a payé le prix."],
+        ['ally', '(baissant d’un ton, grave)', "Et tu penses vraiment qu’en restant caché à {locStart}, tu protèges qui que ce soit ?"],
+        ['hero', '(se passant la main sur le visage)', "J’essaie juste de ne pas tout détruire une seconde fois. Je ne suis pas le héros que vous cherchez."],
+        ['ally', '(droit dans les yeux)', "Personne ne te demande d’être un mythe, {hero}. On te demande juste de ne pas fermer les yeux pendant que {shadow} nous écrase."],
+        ['hero', '(un long silence, hésitant)', "Si je franchis cette ligne, il n’y aura aucun retour possible. Ni pour moi, ni pour toi."],
+        ['ally', '(sans trembler)', "Alors au moins, on choisira notre chute debout plutôt qu’à genoux."]
+      ],
+      4: [
+        ['mentor', '(observant {hero} en silence)', "Tu tiens toujours ta garde trop haute, {hero}. La peur te rend prévisible."],
+        ['hero', '(sur la défensive)', "Je ne suis pas venu prendre une leçon de morale à {locMid}, {mentor}. Dis-moi comment contrer {shadow}."],
+        ['mentor', '(calme et tranchant)', "{tone_d4a}"],
+        ['hero', '(plus bas)', "{tone_d4b}"],
+        ['mentor', '(lui remettant un détail décisif sur {item})', "Écoute bien. {item} n’est pas un simple outil : c’est le seul point où le contrôle de {shadow} présente une fissure."],
+        ['hero', '(intrigant)', "Tu connais ses méthodes mieux que quiconque… Pourquoi tu ne l’as pas arrêté toi-même autrefois ?"],
+        ['mentor', '(un éclair de douleur vite masqué)', "Parce que j’ai fait une erreur que je paie encore aujourd’hui. Et je refuse que tu commettes la même."],
+        ['hero', '(le dévisageant)', "Tu ne me dis pas toute la vérité, {mentor}. Je le vois dans ton regard."],
+        ['mentor', '(solennel)', "Je te donne exactement ce dont tu as besoin pour survivre au passage du seuil. Le reste, tu le découvriras quand tu seras prêt."]
+      ],
+      5: [
+        ['guardian', '(barrant le passage d’un geste sec)', "Halte ! Personne ne franchit {locTransit} sans une autorisation signée par {shadow}."],
+        ['ally', '(à mi-voix à {hero})', "Je t’avais dit que le verrou serait déjà en place. On passe en force ou on bluffe ?"],
+        ['hero', '(s’avançant calmement face à {guardian})', "Tu connais les ordres, {guardian}. Mais est-ce que tu sais vraiment ce que {shadow} cache derrière {item} ?"],
+        ['guardian', '(méfiant, la main prête)', "Je ne suis pas payé pour poser des questions. Reculez avant que j’appelle les renforts."],
+        ['hero', '(sans reculer d’un pas)', "Si tu sonnes l’alerte maintenant, tu te condamnes à protéger un mensonge qui t’écrasera aussi."],
+        ['guardian', '(hésitant une fraction de seconde)', "Tu as du culot pour quelqu’un qui joue sa tête ce matin… Prouve-moi que tu n’es pas juste un fugitif désespéré."],
+        ['hero', '(abattant sa carte décisive)', "Regarde ça. Maintenant, soit tu t’écartes, soit tu tentes de nous arrêter tous les deux."],
+        ['ally', '(alors que le passage s’ouvre)', "C’est fait… On vient de brûler nos ponts derrière nous, {hero}. Bienvenue de l’autre côté."]
+      ],
+      6: [
+        ['shape', '(appuyé contre le mur, sourire énigmatique)', "Vous faites beaucoup de bruit pour des gens censés rester invisibles à {loc}."],
+        ['ally', '(braqué, méfiant)', "Qu’est-ce que tu fais ici, {shape} ? Qui t’a donné notre point de rendez-vous ?"],
+        ['shape', '(amusé)', "Si j’avais voulu vous livrer à {shadow}, la pièce serait déjà pleine de ses hommes. Détends-toi."],
+        ['hero', '(jaugeant {shape})', "Tu ne travailles jamais gratuitement. Qu’est-ce que tu veux en échange de ton aide ?"],
+        ['shape', '(plus sérieux)', "Les accès vers {locAbyss} changent toutes les six heures. Sans moi, vous mourez devant la première porte. Et j’ai mes propres comptes à régler avec {shadow}."],
+        ['ally', '(à {hero})', "Ne l’écoute pas ! C’est un piège cousu de fil blanc. On ne sait même pas pour quel camp il roule vraiment."],
+        ['shape', '(regardant {hero} droit dans les yeux)', "Ton ami a raison de se méfier. Mais la vraie question, c’est : est-ce que tu as une meilleure option ?"],
+        ['hero', '(tranchant)', "Tu marches devant nous. Au premier faux pas, notre accord s’arrête net. Marché conclu ?"],
+        ['shape', '(un léger hochement de tête)', "J’aime les gens pragmatiques. Préparez-vous, le plus dur commence."]
+      ],
+      7: [
+        ['ally', '(vérifiant l’équipement dans la pénombre)', "Les patrouilles autour de {locAbyss} ont doublé en une heure. {shadow} sait qu’on arrive."],
+        ['mentor', '(sombre)', "Le piège est en place. Si nous entrons maintenant, nous perdons l’effet de surprise."],
+        ['hero', '(les yeux rivés sur le plan)', "Et si on attend demain, {shadow} verrouille définitivement {item}. On n’a plus le luxe d’un plan parfait."],
+        ['ally', '(inquiet)', "Regarde-toi, {hero}… tu prends exactement le genre de risques insensés que tu condamnais il y a trois jours."],
+        ['hero', '(tendu)', "Parce qu’il y a trois jours, je croyais encore qu’on pouvait s’en sortir sans se salir les mains."],
+        ['mentor', '(posant une main sur son épaule)', "Quoi que tu découvres à l’intérieur de {locAbyss}, promets-moi de ne pas laisser la colère décider à ta place."],
+        ['hero', '(voix grave)', "Je vais finir ce qui a commencé. Restez sur vos positions et couvrez la sortie."],
+        ['ally', '(à voix basse, inquiet)', "J’ai un mauvais pressentiment… On ne ressortira pas tous pareils de cette nuit."]
+      ],
+      8: [
+        ['shadow', '(sortant de l’ombre, calme et glaçant)', "Tu es enfin arrivé, {hero}. J’avoue que je commençais à craindre que tu n’aies pas le courage d’entrer dans {locAbyss}."],
+        ['hero', '(prêt au combat)', "C’est terminé, {shadow}. Lâche {item} et laisse partir les miens."],
+        ['shadow', '(un rire glacé)', "Toujours aussi naïf… Tu crois vraiment connaître l’histoire dans laquelle tu joues ? {bond_shadow}"],
+        ['hero', '(troublé mais ferme)', "{bond_hero}"],
+        ['shadow', '(abattant la révélation du Twist)', "Alors ouvre les yeux ! {twist_fact}. Demande donc à {mentor} pourquoi ce secret t’a été caché depuis le premier jour !"],
+        ['mentor', '(la voix étranglée)', "{hero}… ne le laisse pas t’empoisonner l’esprit ! Je voulais te protéger—"],
+        ['hero', '(sous le choc, se tournant vers {mentor})', "C’est vrai ?! Tout ce temps, tu savais… et tu m’as envoyé ici les yeux fermés ?!"],
+        ['ally', '(hurlant dans le chaos)', "{hero}, attention ! Les issues se referment ! On doit sortir maintenant !"],
+        ['shadow', '(triomphant)', "Regarde tout ce en quoi tu croyais s’effondrer. Bienvenue dans la réalité, {hero}."]
+      ],
+      9: [
+        ['ally', '(rejoignant {hero} à l’aube)', "Tu n’as pas fermé l’œil de la nuit. Après ce qui s’est passé à {locAbyss}, personne ne t’en voudrait de tout arrêter."],
+        ['hero', '(calme, transformé, voix posée)', "Non. Pour la première fois depuis le début, tout est parfaitement clair."],
+        ['ally', '(le scrutant avec inquiétude)', "Qu’est-ce que tu veux dire ?"],
+        ['hero', '(levant les yeux)', "{tone_d9a}"],
+        ['ally', '(tendu)', "{tone_d9b}"],
+        ['hero', '(saisissant {item})', "{shadow} a cru me briser avec cette vérité. En réalité, il vient de me donner exactement l’arme qu’il craignait le plus."],
+        ['ally', '(gravement)', "Écoute-moi bien : je te suis jusqu’à {locFinal}, mais je ne te laisserai pas perdre ton âme en route."],
+        ['hero', '(regard intense)', "Alors reste à mes côtés. Ce soir, on renverse la table une bonne fois pour toutes."]
+      ],
+      10: [
+        ['ally', '(dans le vacarme de l’assaut)', "Les défenses autour de {locFinal} sont en alerte rouge ! Ils verrouillent la porte principale dans trois minutes !"],
+        ['shape', '(surgit sur le flanc)', "Passez par le couloir de service ! J’ai neutralisé la moitié des capteurs, mais ça ne tiendra pas longtemps !"],
+        ['hero', '(surpris)', "Tu es revenu, {shape} ? Je pensais que tu avais disparu après {locAbyss}."],
+        ['shape', '(un sourire bref)', "Disons que je n’aime pas laisser {shadow} avoir le dernier mot. Foncez, je retiens la relève !"],
+        ['ally', '(à {hero})', "Si on se sépare maintenant, on ne se revoit que si tu gagnes là-haut."],
+        ['hero', '(lui serrant l’avant-bras)', "Alors tiens la brèche. Je règle ça avec {shadow} et je redescends."],
+        ['ally', '(criant par-dessus le tumulte)', "Ne te rate pas, {hero} ! Tout repose sur toi maintenant !"],
+        ['hero', '(s’élançant vers {locFinal})', "C’est l’heure."]
+      ],
+      11: [
+        ['shadow', '(au centre de {locFinal}, impérial)', "Impressionnant. Tu as survécu à {locAbyss}, rallié tes pions et percé jusqu’ici. Mais regarde autour de toi : rien n’a changé."],
+        ['hero', '(avançant lentement, maître de lui)', "Tu te trompes, {shadow}. Le mensonge est tombé. Plus personne n’a peur de toi."],
+        ['shadow', '(sourire tranchant)', "Les gens auront toujours besoin d’un maître. Si ce n’est pas moi, ce sera toi — et tu sais déjà que tu en es capable."],
+        ['hero', '(calme et implacable)', "{bond_hero}"],
+        ['shadow', '(chargeant ou abattant son ultime atout)', "Assez parlé ! Prouve-moi que tes grands principes pèsent plus lourd que la survie !"],
+        ['ally', '(intervenant au bord du cadre)', "{hero} ! {item} est déverrouillé — c’est maintenant !"],
+        ['hero', '(dans un ultime élan décisif)', "Tu as bâti tout ton empire sur la peur, {shadow}. Regarde-le s’écrouler."],
+        ['shadow', '(vaincu, haletant, un dernier regard lucide)', "Tu crois avoir gagné… mais tu viens à peine de découvrir le vrai prix de ce trône…"]
+      ],
+      12: [
+        ['ally', '(dans le silence qui suit la tempête)', "C’est fini… {shadow} ne pourra plus jamais faire de mal à personne."],
+        ['hero', '(contemplant {loc} transformé)', "Le monde respire enfin. Mais rien ne redeviendra jamais comme avant."],
+        ['ally', '(s’approchant)', "On a payé un prix terrible pour arriver jusqu’à ce matin."],
+        ['hero', '(grave)', "Je sais. Et je n’oublierai aucun de ceux qui n’ont pas vu l’aube."],
+        ['ending_block', '', '{ending_dlg}']
+      ]
+    }
+  };
+
   return {
     PLOTS,
     TWISTS,
@@ -391,6 +570,8 @@ window.HF_MATRICES = (function () {
     SUBPLOTS,
     TITLE_PARTS,
     NAME_PARTS,
-    APPEARANCE_DETAILS
+    APPEARANCE_DETAILS,
+    DIALOGUE_PACKS
   };
 })();
+

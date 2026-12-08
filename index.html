@@ -223,6 +223,13 @@
             </div>
 
             <div class="forge-controls">
+              <div style="min-width:210px;">
+                <select id="forgeDialogueSelect" aria-label="Volume de dialogues par scène">
+                  <option value="short">Dialogues : Concis (4 répliques/scène)</option>
+                  <option value="medium" selected>Dialogues : Cinéma (6–9 répliques/scène)</option>
+                  <option value="rich">Dialogues : Étoffé (8–11 répliques/scène)</option>
+                </select>
+              </div>
               <button type="button" class="btn btn-primary" id="btnForgeRoll">Tirer aux dés (nouvelle graine)</button>
               <button type="button" class="btn btn-teal" id="btnForgeApply">Appliquer cette forge au JSON</button>
               <button type="button" class="btn btn-sm" id="btnForgeUnlockAll">Tout déverrouiller</button>

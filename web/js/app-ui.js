@@ -24,6 +24,7 @@
     forgeTone: 'auto',
     forgeEnding: 'auto',
     forgeDensity: 18,
+    forgeDialogueLevel: 'medium',
     forgeCharCount: 6,
     forgeLocks: {
       title: false, plot: false, twist: false, bond: false,
@@ -437,6 +438,7 @@
       tone: uiState.forgeTone,
       ending: uiState.forgeEnding,
       density: uiState.forgeDensity,
+      dialogueLevel: uiState.forgeDialogueLevel,
       seed: uiState.forgeSeed,
       charCount: uiState.forgeCharCount,
       locks: uiState.forgeLocks,
@@ -472,6 +474,10 @@
       uiState.forgeDensity = Number($('forgeDensitySelect').value) || 18;
       refreshForgePreview(true);
     });
+    $('forgeDialogueSelect').addEventListener('change', () => {
+      uiState.forgeDialogueLevel = $('forgeDialogueSelect').value || 'medium';
+      refreshForgePreview(true);
+    });
     $('forgeCharCount').addEventListener('change', () => {
       uiState.forgeCharCount = Number($('forgeCharCount').value) || 6;
       refreshForgePreview(true);
@@ -497,7 +503,7 @@
       const out = F.generateStory(currentForgeConfig());
       uiState.forgeLastSlots = out.slots;
       renderForgeSlots(out.slots);
-      setProject(out.state, `Forge V2 #${out.seed} (${out.density} scènes) : ${out.state.title}`);
+      setProject(out.state, `Forge V2 #${out.seed} (${out.density} scènes · ${out.totalDialogueTurns} répliques) : ${out.state.title}`);
     });
 
     $('btnDslCompile').addEventListener('click', () => {
@@ -518,7 +524,7 @@
     }
     renderForgeSlots(out.slots);
     if (applyToProject) {
-      setProject(out.state, `Forge V2 #${out.seed} (${out.slots.plot.label} · ${out.density} sc.) : ${out.state.title}`);
+      setProject(out.state, `Forge V2 #${out.seed} (${out.density} sc. · ${out.totalDialogueTurns} répliques) : ${out.state.title}`);
     }
   }
 

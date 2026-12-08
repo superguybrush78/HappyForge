@@ -102,6 +102,7 @@ window.HF_FORGE = (function () {
     const seed = Number(config.seed) || Math.floor(1000 + Math.random() * 89999);
     const charCount = Math.min(8, Math.max(4, Number(config.charCount) || 6));
     const density = [13, 18, 24].includes(Number(config.density)) ? Number(config.density) : 18;
+    const dialogueLevel = ['short', 'medium', 'rich'].includes(config.dialogueLevel) ? config.dialogueLevel : 'medium';
     const locks = config.locks || {};
     const prev = config.previousSlots || {};
 
@@ -345,91 +346,147 @@ window.HF_FORGE = (function () {
       });
     });
 
-    // 10. Construction des 12 Étapes + Scènes principales + Scènes B-Plot (selon density 13 / 18 / 24)
+    // 10. Compositeur de dialogues riches (4 / 8 / 12 répliques selon dialogueLevel)
+    const DP = M.DIALOGUE_PACKS;
+    const roleMap = {
+      hero: hero.name,
+      shadow: shadow.name,
+      mentor: mentor.name,
+      ally: ally.name,
+      shape: shape.name,
+      guardian: guardian.name,
+      herald: herald.name
+    };
+
+    const dlgVars = Object.assign({}, vars, {
+      tone_d1a: tone.d1a,
+      tone_d1b: tone.d1b,
+      tone_d4a: tone.d4a,
+      tone_d4b: tone.d4b,
+      tone_d9a: tone.d9a,
+      tone_d9b: tone.d9b,
+      bond_shadow: fillVars(bond.lineShadow, vars),
+      bond_hero: fillVars(bond.lineHero, vars),
+      twist_fact: fillVars(twist.factTitle, vars),
+      ending_dlg: fillVars(ending.dlg, vars)
+    });
+
+    function formatTurns(turns, locName, primaryRole, secondaryRole) {
+      const localVars = Object.assign({}, dlgVars, { loc: locName });
+      const blocks = [];
+
+      const selected = dialogueLevel === 'short'
+        ? turns.slice(0, Math.min(4, turns.length))
+        : turns.slice();
+
+      const firstRole = selected[0] ? selected[0][0] : primaryRole;
+      const lastRole = selected[selected.length - 1] ? selected[selected.length - 1][0] : secondaryRole;
+
+      // En mode 'rich', ajouter une accroche d'atmosphère en évitant de répéter le 1er locuteur
+      if (dialogueLevel === 'rich') {
+        const openerTpl = pick(rng, DP.toneOpeners[tone.id] || DP.toneOpeners.epique);
+        const dir = pick(rng, DP.stageDirs[tone.id] || DP.stageDirs.epique);
+        const opRole = (firstRole === secondaryRole) ? primaryRole : secondaryRole;
+        const spkName = (roleMap[opRole] || ally.name).toUpperCase();
+        const otherName = roleMap[firstRole] || hero.name;
+        blocks.push(fillVars(openerTpl, Object.assign({}, localVars, { spk: spkName, dir, other: otherName })));
+      }
+
+      selected.forEach(([role, dir, line]) => {
+        if (role === 'ending_block') {
+          blocks.push(fillVars(line, localVars));
+          return;
+        }
+        const spk = (roleMap[role] || hero.name).toUpperCase();
+        const txt = fillVars(line, localVars);
+        const dTxt = dir ? fillVars(dir, localVars) : '';
+        blocks.push(dTxt ? `${spk}\n${dTxt}\n${txt}` : `${spk}\n${txt}`);
+      });
+
+      // En mode 'rich', ajouter une relance/chute en évitant de répéter le dernier locuteur
+      if (dialogueLevel === 'rich' && !turns.some(t => t[0] === 'ending_block')) {
+        const closerTpl = pick(rng, DP.toneClosers[tone.id] || DP.toneClosers.epique);
+        const dir = pick(rng, DP.stageDirs[tone.id] || DP.stageDirs.epique);
+        const clRole = (lastRole === primaryRole) ? secondaryRole : primaryRole;
+        const spkName = (roleMap[clRole] || hero.name).toUpperCase();
+        blocks.push(fillVars(closerTpl, Object.assign({}, localVars, { spk: spkName, dir })));
+      }
+
+      return blocks.join('\n\n');
+    }
+
     const stepDefs = [
       {
-        id: 1, locIdx: 0, chars: [0, 3], time: 'MATIN', beat: 'progression',
+        id: 1, locIdx: 0, chars: [0, 3], time: 'MATIN', beat: 'progression', pRole: 'ally', sRole: 'hero',
         a0: `Dans ${locStart.name} (${tone.openAdj}), ${hero.name} mène une existence précaire marquée par son lien passé avec ${shadow.name}.`,
         a1: `Son échange avec ${ally.name} expose déjà la faille qu'il refuse d'affronter.`,
-        conflict: `Préserver un calme de façade alors que la tension monte autour de ${locStart.name}.`,
-        dlg: `${ally.name.toUpperCase()}\n${tone.d1a}\n\n${hero.name.toUpperCase()}\n${tone.d1b}`
+        conflict: `Préserver un calme de façade alors que la tension monte autour de ${locStart.name}.`
       },
       {
-        id: 2, locIdx: 0, chars: [0, Math.min(6, charCount - 1)], time: 'CRÉPUSCULE', beat: 'bascule',
+        id: 2, locIdx: 0, chars: [0, 3, Math.min(6, charCount - 1)], time: 'CRÉPUSCULE', beat: 'bascule', pRole: 'herald', sRole: 'hero',
         a0: `Appel de l'aventure (${plot.label}) : ${fillVars(plot.inciting, vars)}.`,
         a1: `${herald.name} confirme que l'inaction n'est plus une option.`,
-        conflict: `L'équilibre de ${locStart.name} vole en éclats autour de ${mainItem.name}.`,
-        dlg: `${herald.name.toUpperCase()}\n${shadow.name} a déjà lancé son coup. Regarde ce que j'ai trouvé sur ${mainItem.name}.\n\n${hero.name.toUpperCase()}\nSi c'est vrai, il ne nous reste presque plus de temps.`
+        conflict: `L'équilibre de ${locStart.name} vole en éclats autour de ${mainItem.name}.`
       },
       {
-        id: 3, locIdx: 0, chars: [0, 3], time: 'NUIT', beat: 'confrontation',
+        id: 3, locIdx: 0, chars: [0, 3], time: 'NUIT', beat: 'confrontation', pRole: 'hero', sRole: 'ally',
         a0: `Refus : ${fillVars(plot.refusal, vars)}.`,
         a1: `Le souvenir du lien passé (${bond.label.toLowerCase()}) paralyse encore ${hero.name}.`,
-        conflict: `Peur des conséquences face à la montée irréversible de la menace.`,
-        dlg: `${hero.name.toUpperCase()}\nTu ne connais pas ${shadow.name} comme moi. Chaque fois que j'entre dans son jeu, quelqu'un paie l'addition.\n\n${ally.name.toUpperCase()}\nEt si tu ne fais rien, on paiera quand même.`
+        conflict: `Peur des conséquences face à la montée irréversible de la menace.`
       },
       {
-        id: 4, locIdx: Math.min(2, locations.length - 1), chars: [0, 2], time: 'SOIR', beat: 'apaisement',
+        id: 4, locIdx: Math.min(2, locations.length - 1), chars: [0, 2], time: 'SOIR', beat: 'apaisement', pRole: 'mentor', sRole: 'hero',
         a0: `Dans ${locMid.name}, ${mentor.name} livre à ${hero.name} les clés tactiques de ${mainItem.name} et l'entraîne à anticiper les coups de ${shadow.name}.`,
         a1: `Sans rien en dire, ${mentor.name} dissimule un lourd secret (${fillVars(twist.mentorSecret, vars).toLowerCase()}).`,
-        conflict: `Forger une alliance de confiance malgré les zones d'ombre du Mentor.`,
-        dlg: `${mentor.name.toUpperCase()}\n${tone.d4a}\n\n${hero.name.toUpperCase()}\n${tone.d4b}`
+        conflict: `Forger une alliance de confiance malgré les zones d'ombre du Mentor.`
       },
       {
-        id: 5, locIdx: Math.min(1, locations.length - 1), chars: [0, 3, Math.min(5, charCount - 1)], time: 'AUBE', beat: 'bascule',
+        id: 5, locIdx: Math.min(1, locations.length - 1), chars: [0, 3, Math.min(5, charCount - 1)], time: 'AUBE', beat: 'bascule', pRole: 'guardian', sRole: 'hero',
         a0: `Passage du seuil : ${fillVars(plot.threshold, vars)}.`,
         a1: `${guardian.name} tente de bloquer l'accès à ${locTransit.name}, forçant ${hero.name} à prouver sa détermination.`,
-        conflict: `Franchir le point de non-retour face à ${guardian.name}.`,
-        dlg: `${guardian.name.toUpperCase()}\nPersonne ne passe ${locTransit.name} sans l'aval de ${shadow.name}.\n\n${hero.name.toUpperCase()}\nAlors note bien l'heure : les règles viennent de changer.`
+        conflict: `Franchir le point de non-retour face à ${guardian.name}.`
       },
       {
-        id: 6, locIdx: Math.min(1, locations.length - 1), chars: [0, 3, Math.min(4, charCount - 1)], time: 'JOUR', beat: 'progression',
+        id: 6, locIdx: Math.min(1, locations.length - 1), chars: [0, 3, Math.min(4, charCount - 1)], time: 'JOUR', beat: 'progression', pRole: 'shape', sRole: 'hero',
         a0: `Tests, alliés et ennemis : ${fillVars(plot.tests, vars)}.`,
         a1: `${shape.name} rejoint l'opération avec des informations vitales mais des intentions impossibles à sonder.`,
-        conflict: `Trier les vrais alliés des doubles jeux pendant que la pression s'intensifie.`,
-        dlg: `${shape.name.toUpperCase()}\nVous voulez atteindre ${locAbyss.name} ? Sans mes accès, vous n'y arriverez jamais.\n\n${ally.name.toUpperCase()}\nEt qu'est-ce qui nous garantit que tu ne nous vends pas à ${shadow.name} ?`
+        conflict: `Trier les vrais alliés des doubles jeux pendant que la pression s'intensifie.`
       },
       {
-        id: 7, locIdx: Math.min(3, locations.length - 1), chars: [0, 2, 3], time: 'NUIT', beat: 'rupture',
+        id: 7, locIdx: Math.min(3, locations.length - 1), chars: [0, 2, 3], time: 'NUIT', beat: 'rupture', pRole: 'ally', sRole: 'hero',
         a0: `Approche de la caverne : ${fillVars(plot.approach, vars)}.`,
         a1: `La sous-intrigue (${subplot.label.toLowerCase()}) aggrave encore l'urgence de l'opération.`,
-        conflict: `Engager l'assaut sur ${locAbyss.name} malgré des fissures visibles dans le groupe.`,
-        dlg: `${hero.name.toUpperCase()}\nOn n'aura pas de deuxième chance à ${locAbyss.name}.\n\n${mentor.name.toUpperCase()}\nQuoi que tu découvres là-bas, n'oublie jamais pourquoi tu es entré.`
+        conflict: `Engager l'assaut sur ${locAbyss.name} malgré des fissures visibles dans le groupe.`
       },
       {
-        id: 8, locIdx: Math.min(3, locations.length - 1), chars: [0, 1, 2, Math.min(4, charCount - 1)], time: 'NUIT', beat: 'revelation',
+        id: 8, locIdx: Math.min(3, locations.length - 1), chars: [0, 1, 2, 3], time: 'NUIT', beat: 'revelation', pRole: 'shadow', sRole: 'hero',
         a0: `ÉPREUVE SUPRÊME & TWIST (${twist.label}) : ${fillVars(twist.ordealReveal, vars)}`,
         a1: `Conséquence brutale : ${fillVars(twist.heroImpact, vars)}.`,
-        conflict: `Encaisser la révélation et survivre au piège de ${shadow.name} dans ${locAbyss.name}.`,
-        dlg: `${shadow.name.toUpperCase()}\n${fillVars(bond.lineShadow, vars)}\n\n${hero.name.toUpperCase()}\n(ébahi par la révélation)\n${fillVars(bond.lineHero, vars)}`
+        conflict: `Encaisser la révélation et survivre au piège de ${shadow.name} dans ${locAbyss.name}.`
       },
       {
-        id: 9, locIdx: Math.min(2, locations.length - 1), chars: [0, 3], time: 'AUBE', beat: 'bascule',
+        id: 9, locIdx: Math.min(2, locations.length - 1), chars: [0, 3], time: 'AUBE', beat: 'bascule', pRole: 'ally', sRole: 'hero',
         a0: `Récompense : ${fillVars(plot.reward, vars)}.`,
         a1: `Transformé par la vérité, ${hero.name} recompose sa stratégie et assume le prix de la suite.`,
-        conflict: `Transformer la défaite intime en lucidité offensive sans perdre son humanité.`,
-        dlg: `${hero.name.toUpperCase()}\n${tone.d9a}\n\n${ally.name.toUpperCase()}\n${tone.d9b}`
+        conflict: `Transformer la défaite intime en lucidité offensive sans perdre son humanité.`
       },
       {
-        id: 10, locIdx: locations.length - 1, chars: [0, 3, Math.min(4, charCount - 1)], time: 'CRÉPUSCULE', beat: 'confrontation',
+        id: 10, locIdx: locations.length - 1, chars: [0, 3, Math.min(4, charCount - 1)], time: 'CRÉPUSCULE', beat: 'confrontation', pRole: 'ally', sRole: 'hero',
         a0: `Chemin du retour : ${fillVars(plot.roadBack, vars)}.`,
         a1: `Les forces convergent sur ${locFinal.name} tandis que chaque second rôle fait son choix définitif.`,
-        conflict: `Percer les dernières défenses avant que ${shadow.name} ne rende la situation irréversible.`,
-        dlg: `${ally.name.toUpperCase()}\nLes accès se ferment ! Si tu veux atteindre ${locFinal.name}, c'est maintenant ou jamais !\n\n${hero.name.toUpperCase()}\nCouvre la brèche, j'y vais !`
+        conflict: `Percer les dernières défenses avant que ${shadow.name} ne rende la situation irréversible.`
       },
       {
-        id: 11, locIdx: locations.length - 1, chars: [0, 1, 3], time: 'NUIT', beat: 'confrontation',
+        id: 11, locIdx: locations.length - 1, chars: [0, 1, 3], time: 'NUIT', beat: 'confrontation', pRole: 'shadow', sRole: 'hero',
         a0: `CLIMAX : ${fillVars(plot.climax, vars)}.`,
         a1: `Le face-à-face solde enfin le passé commun (${bond.label.toLowerCase()}) et la vérité du twist « ${twist.label} ».`,
-        conflict: `Affrontement ultime entre ${hero.name} et ${shadow.name} pour le contrôle de ${mainItem.name}.`,
-        dlg: `${shadow.name.toUpperCase()}\nTu crois vraiment pouvoir changer ce monde sans devenir comme moi ?\n\n${hero.name.toUpperCase()}\nRegarde bien. C'est exactement la différence entre nous.`
+        conflict: `Affrontement ultime entre ${hero.name} et ${shadow.name} pour le contrôle de ${mainItem.name}.`
       },
       {
-        id: 12, locIdx: ending.id === 'triumph' ? 0 : locations.length - 1, chars: [0, 3], time: ending.id === 'triumph' ? 'MATIN' : 'FIN DU JOUR', beat: ending.beat,
+        id: 12, locIdx: ending.id === 'triumph' ? 0 : locations.length - 1, chars: [0, 3], time: ending.id === 'triumph' ? 'MATIN' : 'FIN DU JOUR', beat: ending.beat, pRole: 'ally', sRole: 'hero',
         a0: fillVars(ending.step12a, vars),
         a1: fillVars(ending.step12b, vars),
-        conflict: `Clôture de type « ${ending.label} » : mesurer le prix réel de tout le voyage.`,
-        dlg: fillVars(ending.dlg, vars)
+        conflict: `Clôture de type « ${ending.label} » : mesurer le prix réel de tout le voyage.`
       }
     ];
 
@@ -457,92 +514,170 @@ window.HF_FORGE = (function () {
       return sc;
     }
 
-    // Scène 0 (bonus d'atmosphère)
+    // Scène 0 (bonus d'atmosphère — dialogue complet)
     scenes['0'].push(makeScene(
       0, locations[0], [characters[0], characters[Math.min(3, characters.length - 1)]], 'NUIT', '(BROUILLON)',
       `Scène d'intimité hors-intrigue : ${hero.name} et ${ally.name} évoquent ce qu'ils aimeraient sauver si tout s'arrêtait ce soir.`,
-      `${hero.name.toUpperCase()}\nQuand tout sera fini, tu iras où ?\n\n${ally.name.toUpperCase()}\nQuelque part où personne ne prononcera plus le nom de ${shadow.name}.`,
+      formatTurns(DP.stepTurns[0], locations[0].name, 'ally', 'hero'),
       `Dernier souffle d'humanité avant la tempête.`,
       'apaisement'
     ));
 
-    // Scènes principales des 12 étapes
+    // Scènes principales des 12 étapes (chacune avec 4 / 8 / 12 répliques)
     stepDefs.forEach(sd => {
       stepAnswers[String(sd.id)] = { '0': sd.a0, '1': sd.a1 };
       const loc = locations[Math.min(sd.locIdx, locations.length - 1)];
       const present = sd.chars.map(ci => characters[Math.min(ci, characters.length - 1)]);
+      const dlg = formatTurns(DP.stepTurns[sd.id], loc.name, sd.pRole, sd.sRole);
       scenes[String(sd.id)] = [
-        makeScene(sd.id, loc, present, sd.time, '', `${sd.a0} ${sd.a1}`, sd.dlg, sd.conflict, sd.beat)
+        makeScene(sd.id, loc, present, sd.time, '', `${sd.a0} ${sd.a1}`, dlg, sd.conflict, sd.beat)
       ];
     });
 
-    // Scènes parallèles B-Plot pour density 18 (+5 scènes) et 24 (+11 scènes)
+    // Scènes parallèles B-Plot (chacune avec un vrai dialogue dramatique de 6 à 8 répliques)
     const bPlotScenes = [
       {
-        step: '2', locIdx: locations.length - 1, chars: [1, Math.min(5, charCount - 1)], time: 'NUIT', beat: 'confrontation',
+        step: '2', locIdx: locations.length - 1, chars: [1, Math.min(5, charCount - 1)], time: 'NUIT', beat: 'confrontation', pRole: 'shadow', sRole: 'guardian',
         syn: `[Intrigue B — Camp de l'Ombre] Dans ${locFinal.name}, ${shadow.name} apprend que ${hero.name} s'intéresse à ${mainItem.name} et ordonne une riposte chirurgicale.`,
-        dlg: `${shadow.name.toUpperCase()}\nJe pensais ${hero.name} enterré avec le passé. Puisqu'il revient frapper à ma porte, préparons-lui un accueil mémorable.`,
+        turns: [
+          ['guardian', '(entrant d’un pas raide)', "Nous avons un problème dans le secteur de {locStart}. Quelqu’un a posé des questions sur {item}."],
+          ['shadow', '(sans quitter la fenêtre des yeux)', "Laisse-moi deviner… {hero} ?"],
+          ['guardian', '(surpris)', "Comment vous le savez déjà ? Nos rapports viennent à peine de tomber."],
+          ['shadow', '(se retournant lentement, glacé)', "Parce que je connais {hero} mieux qu’il ne se connaît lui-même. Il croit encore que la vérité suffit à renverser un empire."],
+          ['guardian', '', "Dois-je envoyer une équipe nettoyer {locStart} avant l’aube ?"],
+          ['shadow', '(calme et impitoyable)', "Non. Ne le tuez pas trop vite. Laissez-le courir vers {locAbyss}… je veux voir jusqu’où il est prêt à aller."]
+        ],
         conf: `Montrer la froide efficacité de ${shadow.name} dès l'Acte I.`
       },
       {
-        step: '4', locIdx: 0, chars: [3, Math.min(4, charCount - 1)], time: 'SOIR', beat: 'revelation',
+        step: '4', locIdx: 0, chars: [3, Math.min(4, charCount - 1)], time: 'SOIR', beat: 'revelation', pRole: 'ally', sRole: 'shape',
         syn: `[Intrigue B — Sous-intrigue] ${ally.name} surprend ${shape.name} en pleine tractation discrète liée à « ${subplot.label} ».`,
-        dlg: `${ally.name.toUpperCase()}\nTu caches ton jeu depuis le début. Dis-moi de quel côté tu es vraiment.\n\n${shape.name.toUpperCase()}\nDu côté de ceux qui survivront au lever du jour.`,
+        turns: [
+          ['ally', '(surgissant dans l’encadrement)', "Joli rendez-vous discret, {shape}. Tu voulais transmettre quelque chose à {shadow} ?"],
+          ['shape', '(sans perdre son calme)', "Toujours aussi prompt à tirer des conclusions, {ally}. Si je travaillais pour lui, tu serais déjà aux fers."],
+          ['ally', '(s’approchant d’un pas)', "Alors explique-moi ce que tu faisais avec ce dossier à cette heure-ci."],
+          ['shape', '(baissant la voix)', "Je prépare une porte de sortie pour le jour où le plan de {hero} explosera en vol."],
+          ['ally', '(méfiant)', "Tu ne crois même pas qu’on puisse gagner."],
+          ['shape', '(un demi-sourire lucide)', "Je crois aux gens qui survivent. Et si tu tiens à {hero}, tu ferais bien de te demander ce qu’il te cache lui aussi."]
+        ],
         conf: `Semer la paranoïa et préparer le retournement de l'Acte II.`
       },
       {
-        step: '6', locIdx: locations.length - 1, chars: [1, Math.min(4, charCount - 1)], time: 'CRÉPUSCULE', beat: 'bascule',
+        step: '6', locIdx: locations.length - 1, chars: [1, Math.min(4, charCount - 1)], time: 'CRÉPUSCULE', beat: 'bascule', pRole: 'shadow', sRole: 'shape',
         syn: `[Intrigue B — Escalade] ${shadow.name} change de braquet : la menace passe à l'échelle supérieure et piège les routes vers ${locAbyss.name}.`,
-        dlg: `${shadow.name.toUpperCase()}\nAssez de demi-mesures. Fermez le périmètre autour de ${locAbyss.name} et laissez ${hero.name} venir à moi.`,
+        turns: [
+          ['shadow', '(examinant une carte tactique)', "{hero} avance plus vite que prévu. Tes rapports commencent à manquer de précision, {shape}."],
+          ['shape', '(impassible)', "Ils improvisent à chaque étape. Même {mentor} ne contrôle plus totalement la trajectoire de {hero}."],
+          ['shadow', '(durcissant le ton)', "Alors nous allons lui offrir un objectif irrésistible : laissez une brèche ouverte sur {locAbyss}."],
+          ['shape', '(une hésitation imperceptible)', "Si vous refermez {locAbyss} sur eux, il n’y aura aucun survivant… pas même parmi les otages."],
+          ['shadow', '(le fixant froidement)', "Depuis quand le nombre de victimes te pose-t-il un problème ?"],
+          ['shape', '(se reprenant aussitôt)', "Aucun. Je vérifie simplement que la victoire vous laissera encore quelque chose à gouverner."]
+        ],
         conf: `Resserrer l'étau avant le point médian.`
       },
       {
-        step: '8', locIdx: Math.min(2, locations.length - 1), chars: [2, 3], time: 'NUIT', beat: 'rupture',
+        step: '8', locIdx: Math.min(2, locations.length - 1), chars: [2, 3], time: 'NUIT', beat: 'rupture', pRole: 'ally', sRole: 'mentor',
         syn: `[Intrigue B — Contrecoup] Alors que la vérité du twist « ${twist.label} » éclate, ${ally.name} confronte ${mentor.name} sur ses silences.`,
-        dlg: `${ally.name.toUpperCase()}\nTu savais depuis le début ! Et tu l'as quand même envoyé là-bas !\n\n${mentor.name.toUpperCase()}\nSi je lui avais tout dit en Acte I, il n'aurait jamais franchi le seuil.`,
+        turns: [
+          ['ally', '(hors de lui)', "Tu savais depuis le tout premier jour, {mentor} ! Et tu as regardé {hero} marcher droit dans le piège !"],
+          ['mentor', '(épuisé, sans fuir le regard)', "Oui. Je savais. Et si c’était à refaire, je garderais encore le silence en Acte I."],
+          ['ally', '(incrédule)', "Comment tu peux dire ça après ce qui vient d’arriver à {locAbyss} ?!"],
+          ['mentor', '(grave)', "Parce que la vérité brute au mauvais moment tue le courage avant qu’il ne naisse. {hero} n’était pas prêt."],
+          ['ally', '(la voix tremblante)', "Tu ne l’as pas formé pour le sauver. Tu l’as forgé comme une arme contre {shadow}."],
+          ['mentor', '(baissant les yeux)', "Peut-être… Mais maintenant, seul lui peut décider s’il reste un homme ou s’il devient cette arme."]
+        ],
         conf: `Fracture de confiance au sein même des alliés.`
       },
       {
-        step: '10', locIdx: Math.min(1, locations.length - 1), chars: [Math.min(4, charCount - 1), Math.min(5, charCount - 1)], time: 'NUIT', beat: 'bascule',
+        step: '10', locIdx: Math.min(1, locations.length - 1), chars: [Math.min(4, charCount - 1), Math.min(5, charCount - 1)], time: 'NUIT', beat: 'bascule', pRole: 'shape', sRole: 'guardian',
         syn: `[Intrigue B — Ralliement] ${shape.name} choisit enfin son camp au grand jour et neutralise ${guardian.name} pour ouvrir la voie vers ${locFinal.name}.`,
-        dlg: `${shape.name.toUpperCase()}\nChangement de programme. Cette fois, je paie mes dettes.`,
+        turns: [
+          ['guardian', '(braquant son arme)', "Un pas de plus vers la console et j’ouvre le feu, {shape}. {shadow} m’avait prévenu que tu finirais par trahir."],
+          ['shape', '(levant lentement les mains, calme)', "Tu appelles ça trahir ? Moi j’appelle ça quitter un navire qui coule."],
+          ['guardian', '(tendu)', "Tu ne passeras pas cette porte."],
+          ['shape', '(sourire rapide)', "Je n’ai pas besoin de passer. J’ai déjà coupé ton relais il y a trente secondes."],
+          ['guardian', '(jetant un œil à l’alarme morte)', "Qu’est-ce que tu as fait ?!"],
+          ['shape', '(passant à l’action)', "Je paie enfin mes dettes. Bonsoir, {guardian}."]
+        ],
         conf: `Résolution de l'arc ambigu du Métamorphe.`
       },
       // 6 scènes supplémentaires pour le mode Épopée (24 scènes)
       {
-        step: '1', locIdx: Math.min(2, locations.length - 1), chars: [2], time: 'AUBE', beat: 'revelation',
-        syn: `[Épopée] Prologue discret : ${mentor.name} observe un signe avant-coureur dans ${locMid.name} et comprend que le passé revient.`,
-        dlg: `${mentor.name.toUpperCase()} (V.O.)\nOn croit toujours avoir le temps de réparer ses fautes. Jusqu'au matin où la dette frappe à la porte.`,
+        step: '1', locIdx: Math.min(2, locations.length - 1), chars: [2, Math.min(6, charCount - 1)], time: 'AUBE', beat: 'revelation', pRole: 'mentor', sRole: 'herald',
+        syn: `[Épopée] Prologue discret : ${mentor.name} reçoit un avertissement de ${herald.name} dans ${locMid.name} et comprend que le passé revient.`,
+        turns: [
+          ['herald', '(posant un signe sur l’établi)', "Les mouvements autour de {locFinal} ont repris cette nuit. Exactement comme il y a dix ans."],
+          ['mentor', '(fermant les yeux un instant)', "Alors {shadow} a fini par retrouver la piste de {item}."],
+          ['herald', '', "Il faut prévenir {hero} avant qu’il ne soit pris par surprise."],
+          ['mentor', '(sombre)', "S’il apprend tout trop tôt, il fuira. Laisse-moi encore vingt-quatre heures pour préparer le terrain."],
+          ['herald', '(sceptique)', "On n’a pas vingt-quatre heures, {mentor}. L’horloge tourne déjà."],
+          ['mentor', '(se levant avec gravité)', "Alors que le ciel nous aide. Le passé vient réclamer sa dette."]
+        ],
         conf: `Poser l'ombre du passé avant même l'Appel.`
       },
       {
-        step: '3', locIdx: locations.length - 1, chars: [1], time: 'JOUR', beat: 'progression',
+        step: '3', locIdx: locations.length - 1, chars: [1, Math.min(5, charCount - 1)], time: 'JOUR', beat: 'progression', pRole: 'shadow', sRole: 'guardian',
         syn: `[Épopée] Démonstration de force de ${shadow.name} à ${locFinal.name}, qui écrase un opposant interne pour prouver son autorité absolue.`,
-        dlg: `${shadow.name.toUpperCase()}\nLa loyauté ne se négocie pas. Elle se démontre.`,
+        turns: [
+          ['shadow', '(faisant le tour de la salle silencieuse)', "On me rapporte que certains ici doutent de notre calendrier autour de {item}."],
+          ['guardian', '(raide)', "Ce ne sont que des rumeurs de couloir, rien qui menace votre autorité."],
+          ['shadow', '(s’arrêtant net devant lui)', "Les rumeurs sont des fissures. Et une fissure non colmatée finit toujours par abattre le mur."],
+          ['guardian', '', "Quels sont vos ordres ?"],
+          ['shadow', '(glacé)', "Doublez la garde sur {locTransit} et faites un exemple avant ce soir. La loyauté ne se négocie pas : elle se démontre."],
+          ['guardian', '(saluant brièvement)', "Ce sera fait avant la tombée de la nuit."]
+        ],
         conf: `Établir la dangerosité concrète de l'antagoniste.`
       },
       {
-        step: '5', locIdx: Math.min(1, locations.length - 1), chars: [0, 3], time: 'CRÉPUSCULE', beat: 'apaisement',
+        step: '5', locIdx: Math.min(1, locations.length - 1), chars: [0, 3], time: 'CRÉPUSCULE', beat: 'apaisement', pRole: 'ally', sRole: 'hero',
         syn: `[Épopée] Première halte après le seuil dans ${locTransit.name} : un moment de complicité sincère soude ${hero.name} et ${ally.name}.`,
-        dlg: `${ally.name.toUpperCase()}\nTu trembles encore un peu, mais tu n'as pas reculé.\n\n${hero.name.toUpperCase()}\nC'est parce que tu étais juste derrière moi.`,
+        turns: [
+          ['ally', '(tendant une gourde ou une tasse chaude)', "Tu trembles encore un peu des mains, mais tu n’as pas reculé devant {guardian}."],
+          ['hero', '(soufflant enfin)', "J’ai cru pendant deux secondes qu’il allait donner l’alerte générale."],
+          ['ally', '(souriant doucement)', "Et tu as tenu son regard jusqu’à ce qu’il cille. Franchement, c’était beau à voir."],
+          ['hero', '(plus sérieux)', "Je n’aurais jamais réussi sans toi derrière moi, {ally}."],
+          ['ally', '', "Arrête de me remercier comme si on allait se quitter demain. On va au bout de cette route ensemble."],
+          ['hero', '(regard reconnaissant)', "Ensemble. Quoi qu’il nous attende derrière la crête."]
+        ],
         conf: `Ancrer le lien émotionnel pour que la suite fasse mal.`
       },
       {
-        step: '7', locIdx: Math.min(3, locations.length - 1), chars: [0, Math.min(4, charCount - 1)], time: 'SOIR', beat: 'confrontation',
+        step: '7', locIdx: Math.min(3, locations.length - 1), chars: [0, Math.min(4, charCount - 1)], time: 'SOIR', beat: 'confrontation', pRole: 'shape', sRole: 'hero',
         syn: `[Épopée] Dernier briefing sous haute tension avant ${locAbyss.name} : ${hero.name} et ${shape.name} s'opposent sur la méthode à employer.`,
-        dlg: `${shape.name.toUpperCase()}\nTa morale va tous nous faire tuer ce soir.\n\n${hero.name.toUpperCase()}\nEt ton cynisme nous fera ressembler à ${shadow.name}.`,
+        turns: [
+          ['shape', '(pointant l’entrée sur le plan)', "Si on suit ton plan prudent, on perd trois minutes sur le verrou. Et trois minutes à {locAbyss}, c’est la mort."],
+          ['hero', '(ferme)', "Ton plan à toi sacrifie les civils dans l’aile nord pour créer une diversion."],
+          ['shape', '(cinglant)', "Ta morale va tous nous faire tuer ce soir, {hero} ! {shadow} ne joue pas selon tes règles !"],
+          ['hero', '(le prenant au collet ou s’avançant)', "Et si je commence à sacrifier des innocents pour gagner, alors il a déjà gagné avant même qu’on entre !"],
+          ['shape', '(un silence tendu, puis un rire sec)', "Espérons que ta conscience arrête aussi les balles. On fait à ta manière… mais je ne garantis rien."],
+          ['hero', '(lâchant prise)', "Ça me suffit. En position."]
+        ],
         conf: `Choc philosophique juste avant l'Épreuve Suprême.`
       },
       {
-        step: '9', locIdx: locations.length - 1, chars: [1, Math.min(5, charCount - 1)], time: 'AUBE', beat: 'rupture',
+        step: '9', locIdx: locations.length - 1, chars: [1, Math.min(5, charCount - 1)], time: 'AUBE', beat: 'rupture', pRole: 'shadow', sRole: 'guardian',
         syn: `[Épopée] Dans ${locFinal.name}, ${shadow.name} découvre que ${hero.name} a survécu à ${locAbyss.name} et perd pour la première fois son sang-froid.`,
-        dlg: `${shadow.name.toUpperCase()}\nImpossible… personne ne sort vivant de ${locAbyss.name} ! Verrouillez tout !`,
+        turns: [
+          ['guardian', '(entrant précipitamment)', "Mauvaise nouvelle… le périmètre de {locAbyss} est tombé. {hero} en est sorti vivant avec {item}."],
+          ['shadow', '(balayant un objet sur la table, furieux)', "Impossible ! Personne ne sort vivant de {locAbyss} ! Comment ont-ils pu contourner le verrou ?!"],
+          ['guardian', '(hésitant)', "Il semblerait que {shape} ne réponde plus aux appels… et les factions locales commencent à se soulever."],
+          ['shadow', '(les yeux injectés de rage froide)', "Ainsi {hero} a digéré la vérité au lieu de s’y noyer… Très bien."],
+          ['guardian', '', "On évacue {locFinal} ?"],
+          ['shadow', '(tranchant)', "Jamais. Verrouillez toute l’enceinte. S’il veut {locFinal}, il devra venir me le prendre de ses propres mains."]
+        ],
         conf: `Montrer que l'antagoniste commence à vaciller.`
       },
       {
-        step: '11', locIdx: locations.length - 1, chars: [3, Math.min(4, charCount - 1)], time: 'NUIT', beat: 'confrontation',
+        step: '11', locIdx: locations.length - 1, chars: [3, Math.min(4, charCount - 1)], time: 'NUIT', beat: 'confrontation', pRole: 'ally', sRole: 'shape',
         syn: `[Épopée] Pendant le duel de ${hero.name}, ${ally.name} et ${shape.name} désamorcent l'ultime piège lié à ${mainItem.name} sous le feu ennemi.`,
-        dlg: `${ally.name.toUpperCase()}\nAllez ! Trois secondes avant la surcharge !`,
+        turns: [
+          ['ally', '(à couvert, sous les détonations)', "Dis-moi que tu as trouvé comment couper le verrou de {item} !"],
+          ['shape', '(les mains dans le mécanisme)', "Je travaille sous le feu ennemi, alors laisse-moi deux secondes de silence !"],
+          ['ally', '(ripostant)', "Deux secondes c’est tout ce qu’il nous reste ! Ils percent la porte gauche !"],
+          ['shape', '(sueur au front)', "Fil de sécurité coupé… mais il faut un déclenchement manuel depuis l’intérieur de la salle !"],
+          ['ally', '(se préparant à bondir)', "Couvre-moi ! Je donne le signal à {hero} maintenant !"],
+          ['shape', '(criant)', "Vas-y ! Maintenant ou jamais !"]
+        ],
         conf: `Double climax parallèle à haute intensité.`
       }
     ];
@@ -551,8 +686,14 @@ window.HF_FORGE = (function () {
     bPlotScenes.slice(0, extraCount).forEach(bp => {
       const loc = locations[Math.min(bp.locIdx, locations.length - 1)];
       const present = bp.chars.map(ci => characters[Math.min(ci, characters.length - 1)]);
-      scenes[bp.step].push(makeScene(Number(bp.step), loc, present, bp.time, '', bp.syn, bp.dlg, bp.conf, bp.beat));
+      const dlg = formatTurns(bp.turns, loc.name, bp.pRole, bp.sRole);
+      scenes[bp.step].push(makeScene(Number(bp.step), loc, present, bp.time, '', bp.syn, dlg, bp.conf, bp.beat));
     });
+
+    // Compter le total de répliques générées
+    const totalDialogueTurns = Object.values(scenes).flat().reduce((acc, sc) => {
+      return acc + (sc.dialogue ? sc.dialogue.split(/\n\n+/).filter(Boolean).length : 0);
+    }, 0);
 
     // 11. FreeDraft littéraire d'ouverture accordé à la tonalité
     const freeDraft = [
@@ -577,7 +718,6 @@ window.HF_FORGE = (function () {
       moodboard: E.buildMoodboard(genreKey, locations)
     });
 
-    // Estimation du nombre de combinaisons structurelles uniques
     const totalCombinations = Object.keys(D.GENRES).length
       * plotKeys.length * twistKeys.length * M.BONDS.length
       * toneKeys.length * endingKeys.length * M.SUBPLOTS.length * 144;
@@ -585,6 +725,8 @@ window.HF_FORGE = (function () {
     return {
       seed,
       density,
+      dialogueLevel,
+      totalDialogueTurns,
       totalCombinations,
       state,
       slots: {
