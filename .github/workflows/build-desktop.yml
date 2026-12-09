@@ -53,6 +53,7 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY || '-' }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "HappyForge Desktop ${{ github.ref_name }}"
@@ -61,9 +62,18 @@ jobs:
           prerelease: false
           args: "--target universal-apple-darwin"
 
-      - name: Build Tauri v2 Universal macOS (.dmg) — CI artifact
+      - name: Build Tauri v2 Universal macOS (.dmg) — CI artifact (ad-hoc signed)
         if: "!startsWith(github.ref, 'refs/tags/v')"
-        run: npx tauri build --target universal-apple-darwin
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY || '-' }}
+        run: |
+          npx tauri build --target universal-apple-darwin
+          APP_PATH="src-tauri/target/universal-apple-darwin/release/bundle/macos/HappyForge.app"
+          if ! codesign --verify --deep --strict --verbose=2 "$APP_PATH"; then
+            codesign --force --deep --sign - "$APP_PATH"
+            codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+          fi
+          codesign -dvv "$APP_PATH" 2>&1 || true
 
       - name: Upload macOS Universal installer
         if: "!startsWith(github.ref, 'refs/tags/v')"
